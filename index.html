@@ -105,27 +105,11 @@
   <!-- Wadah Utama Aplikasi -->
   <div id="app-root" class="w-full max-w-md min-h-screen sm:min-h-[calc(100vh-24px)] bg-[#f0f9ff] relative flex flex-col shadow-2xl sm:rounded-[32px] sm:border sm:border-sky-200/90">
 
-    <!-- Banner Install / Unduh Aplikasi PWA -->
-    <div id="pwa-install-strip" class="hidden px-3.5 pt-2.5 pb-1 bg-[#f0f9ff] sm:rounded-t-[32px] border-b border-sky-100">
-      <div class="rounded-2xl bg-gradient-to-r from-[#0284c7] to-[#0ea5e9] text-white px-3 py-2 flex items-center justify-between gap-2 shadow-xs">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="w-7 h-7 rounded-full bg-white text-[#0284c7] font-black text-[11px] flex items-center justify-center shrink-0">UK</span>
-          <div class="leading-tight min-w-0">
-            <p class="text-[11px] font-extrabold truncate">Install Aplikasi Uswah Kasir</p>
-            <p id="pwa-install-hint" class="text-[9.5px] text-sky-100 truncate">Pasang di layar utama HP atau unduh index.html</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" id="btn-trigger-install"
-            class="px-2.5 py-1 rounded-xl bg-white text-[#0284c7] text-[10.5px] font-extrabold hover:bg-sky-50 transition">
-            Install
-          </button>
-          <button type="button" id="btn-strip-download-html"
-            class="px-2 py-1 rounded-xl bg-sky-900/35 hover:bg-sky-900/50 text-white text-[10px] font-bold transition"
-            title="Unduh File index.html">
-            .html
-          </button>
-        </div>
+    <!-- Kaligrafi Bismillah menggantikan banner instalasi -->
+    <div id="pwa-install-strip" class="px-4 pt-3 pb-2 bg-[#f0f9ff] sm:rounded-t-[32px]">
+      <div class="rounded-2xl bg-gradient-to-r from-[#0284c7] via-[#0ea5e9] to-[#0284c7] text-white px-3 py-3 text-center shadow-sm border border-sky-300/40">
+        <p dir="rtl" lang="ar" class="text-[27px] leading-relaxed font-bold tracking-wide" style="font-family:'Noto Naskh Arabic','Amiri',serif">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>
+        <p class="text-[9px] font-semibold tracking-[0.16em] text-sky-100 mt-0.5">DENGAN NAMA ALLAH YANG MAHA PENGASIH LAGI MAHA PENYAYANG</p>
       </div>
     </div>
 
@@ -377,25 +361,7 @@
       }
 
       function refreshInstallBar() {
-        const strip = $('#pwa-install-strip');
-        const hint = $('#pwa-install-hint');
-        const installBtn = $('#btn-trigger-install');
-        if (!strip) return;
-
-        if (isStandaloneMode()) {
-          strip.classList.add('hidden');
-          return;
-        }
-
-        strip.classList.remove('hidden');
-        if (installBtn) {
-          installBtn.textContent = deferredInstallPrompt ? 'Install App' : 'Panduan Install';
-        }
-        if (hint) {
-          hint.textContent = deferredInstallPrompt
-            ? 'Siap dipasang langsung sebagai aplikasi di perangkat ini'
-            : 'Bisa diinstal dari browser (GitHub Pages) atau unduh index.html';
-        }
+        // Banner instalasi telah diganti dengan kaligrafi Bismillah permanen.
       }
 
       function triggerPwaInstallOrGuide() {
