@@ -241,7 +241,7 @@
       // 2. EMBLEM 'UK' & KONFIGURASI PWA (MANIFEST + SERVICE WORKER VIA BLOB)
       // =====================================================================
       function buildUkSvg(size = 512) {
-        return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512"><defs><linearGradient id="ukGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#0284c7"/></linearGradient></defs><rect width="512" height="512" rx="128" fill="url(#ukGrad)"/><circle cx="256" cy="256" r="166" fill="#ffffff"/><text x="256" y="304" text-anchor="middle" fill="#0284c7" font-family="Inter,Arial,sans-serif" font-size="210" font-weight="900" letter-spacing="-4">K</text></svg>`;
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512"><defs><linearGradient id="ukGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#0284c7"/></linearGradient></defs><rect width="512" height="512" rx="128" fill="url(#ukGrad)"/><circle cx="256" cy="256" r="166" fill="#ffffff"/><text x="256" y="304" text-anchor="middle" fill="#0284c7" font-family="Inter,Arial,sans-serif" font-size="154" font-weight="900" letter-spacing="-6">UK</text></svg>`;
       }
 
       function svgToDataUri(svgMarkup) {
@@ -251,7 +251,7 @@
       function renderUkEmblem(sizeClass = 'w-10 h-10', textClass = 'text-sm') {
         return `
           <span class="${sizeClass} rounded-full bg-white text-[#0284c7] font-black ${textClass} tracking-tight flex items-center justify-center shadow-sm ring-2 ring-sky-200 shrink-0 select-none">
-            K
+            UK
           </span>
         `;
       }
