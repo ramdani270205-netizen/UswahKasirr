@@ -2,7 +2,7 @@ name: Build Uswah Kasir APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "prototype-akun-multirole" ]
     paths:
       - "index.html"
       - "app/**"
