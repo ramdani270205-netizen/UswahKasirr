@@ -41,6 +41,8 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Restore permanent signing key
+        id: signing
+        continue-on-error: true
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -58,9 +60,23 @@ jobs:
           echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Build signed release APK
+        if: steps.signing.outcome == 'success'
         run: gradle --no-daemon assembleRelease
 
+      - name: Build validation APK (temporary debug signature)
+        if: steps.signing.outcome != 'success'
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload validation APK
+        if: steps.signing.outcome != 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: uswahkasir-validation-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+
       - name: Publish APK release
+        if: steps.signing.outcome == 'success'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-apk
