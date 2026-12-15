@@ -904,6 +904,10 @@
         return dedup([...extra]);
       }
 
+      const VOUCHER_OPERATORS = [{name:'Telkomsel',short:'TSEL',color:'#dc2626'},{name:'Indosat',short:'IM3',color:'#f59e0b'},{name:'XL',short:'XL',color:'#2563eb'},{name:'Axis',short:'AXIS',color:'#7c3aed'},{name:'Tri',short:'3',color:'#1d4ed8'},{name:'Smartfren',short:'SF',color:'#dc2626'},{name:'by.U',short:'by.U',color:'#0d9488'}];
+      function inferVoucherOperator(name) { const n=String(name||'').toLowerCase(); return VOUCHER_OPERATORS.find(op=>n.includes(op.name.toLowerCase())||(op.name==='Indosat'&&n.includes('im3')))?.name||'Telkomsel'; }
+      function getOperatorBadge(operator) { const op=VOUCHER_OPERATORS.find(x=>x.name===operator)||VOUCHER_OPERATORS[0]; return '<span class="inline-flex items-center justify-center min-w-9 h-7 px-2 rounded-lg text-white text-[9px] font-black" style="background:'+op.color+'">'+escapeHtml(op.short)+'</span>'; }
+
       function getCatalogList(category) {
         const cat = PHYSICAL_SERVICES.includes(category) ? category : 'Aksesoris';
         const rawList = appState.catalog && Array.isArray(appState.catalog[cat]) ? appState.catalog[cat] : [];
@@ -912,7 +916,9 @@
           name: String(item.name || 'Item'),
           modal: parseDigits(item.modal),
           jual: parseDigits(item.jual),
-          note: String(item.note || '')
+          note: String(item.note || ''),
+          stock: parseDigits(item.stock),
+          operator: String(item.operator || inferVoucherOperator(item.name))
         }));
       }
 
@@ -2264,7 +2270,8 @@
                 return `
                   <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 flex items-center justify-between gap-2">
                     <div class="min-w-0">
-                      <p class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(item.name)}</p>
+                      <div class="flex items-center gap-2 mb-1">${cat === 'Voucher' ? getOperatorBadge(item.operator) : ''}<p class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(item.name)}</p></div>
+                      <p class="text-[10.5px] font-extrabold ${item.stock <= 3 ? 'text-rose-600' : 'text-emerald-700'}">Stok: ${item.stock}</p>
                       <p class="text-[10.5px] text-slate-600 mt-0.5">
                         Modal: <strong>${formatRupiah(item.modal)}</strong> • Jual: <strong class="text-[#0284c7]">${formatRupiah(item.jual)}</strong>
                       </p>
@@ -2611,6 +2618,8 @@
         const initModal = existing ? existing.modal : 0;
         const initJual = existing ? existing.jual : 0;
         const initNote = existing ? existing.note : '';
+        const initStock = existing ? existing.stock : 0;
+        const initOperator = existing ? existing.operator : 'Telkomsel';
 
         showModal(`
           <div>
@@ -2637,6 +2646,8 @@
                 </div>
               </div>
 
+              ${cat === 'Voucher' ? `<div><label for="m-cat-operator" class="text-[11px] font-bold text-slate-700 block mb-1">Operator Voucher</label><select id="m-cat-operator" class="w-full rounded-2xl border border-sky-200 bg-sky-50/50 px-3 py-2.5 text-xs font-extrabold">${VOUCHER_OPERATORS.map(op => `<option value="${op.name}" ${op.name === initOperator ? 'selected' : ''}>${op.short} — ${op.name}</option>`).join('')}</select></div>` : ''}
+              <div><label for="m-cat-stock" class="text-[11px] font-bold text-slate-700 block mb-1">Stok Saat Ini</label><input type="number" min="0" step="1" id="m-cat-stock" value="${initStock}" class="w-full rounded-2xl border border-emerald-200 bg-emerald-50/40 px-3 py-2 text-xs font-extrabold text-emerald-700" /></div>
               <div>
                 <label for="m-cat-note" class="text-[11px] font-bold text-slate-700 block mb-1">Catatan (Opsional)</label>
                 <input type="text" id="m-cat-note" value="${escapeHtml(initNote)}" placeholder="Keterangan singkat"
@@ -2682,6 +2693,8 @@
           const modalVal = parseDigits($('#m-cat-modal')?.value);
           const jualVal = parseDigits($('#m-cat-jual')?.value);
           const noteVal = ($('#m-cat-note')?.value || '').trim();
+          const stockVal = parseDigits($('#m-cat-stock')?.value);
+          const operatorVal = cat === 'Voucher' ? ($('#m-cat-operator')?.value || 'Telkomsel') : '';
 
           if (!name) {
             notify('Nama item wajib diisi.', 'warn');
@@ -2697,12 +2710,12 @@
 
           if (existing) {
             appState.catalog[cat] = current.map(it => it.id === existing.id
-              ? { ...it, name, modal: modalVal, jual: jualVal, note: noteVal }
+              ? { ...it, name, modal: modalVal, jual: jualVal, note: noteVal, stock: stockVal, ...(cat === 'Voucher' ? { operator: operatorVal } : {}) }
               : it);
           } else {
             targetId = `${cat.slice(0, 3).toLowerCase()}-${Date.now()}`;
             appState.catalog[cat] = [
-              { id: targetId, name, modal: modalVal, jual: jualVal, note: noteVal },
+              { id: targetId, name, modal: modalVal, jual: jualVal, note: noteVal, stock: stockVal, ...(cat === 'Voucher' ? { operator: operatorVal } : {}) },
               ...current
             ];
           }
@@ -3293,6 +3306,7 @@
                 notify(`Harga jual ${channelLabel} masih Rp0.`, 'warn');
                 return;
               }
+              if (cur.item.stock < qty) { notify(`Stok ${cur.item.name} tidak cukup. Tersedia ${cur.item.stock}.`, 'warn'); return; }
             } else if (isDigitalMarginService(type)) {
               const provEl = $('#select-provider');
               channelLabel = provEl?.value || getDefaultChannel(type);
@@ -3359,6 +3373,7 @@
             };
 
             mutateBalances(newTx, false);
+            if (isPhysicalService(type) && itemId) appState.catalog[type] = getCatalogList(type).map(it => it.id === itemId ? { ...it, stock: Math.max(0, it.stock - qty) } : it);
             appState.transactions.unshift(newTx);
             appState.draftNominal = 0;
             appState.draftHargaModal = 0;
