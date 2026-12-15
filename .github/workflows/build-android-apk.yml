@@ -22,7 +22,11 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Sync web app into Android assets
-        run: cp index.html app/src/main/assets/index.html
+        run: |
+          test -s index.html
+          mkdir -p app/src/main/assets
+          cp index.html app/src/main/assets/index.html
+          cmp -s index.html app/src/main/assets/index.html
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -67,6 +71,20 @@ jobs:
         if: steps.signing.outcome != 'success'
         run: gradle --no-daemon assembleDebug
 
+      - name: Verify APK contains the complete web app
+        run: |
+          if [ "${{ steps.signing.outcome }}" = "success" ]; then
+            APK="app/build/outputs/apk/release/app-release.apk"
+          else
+            APK="app/build/outputs/apk/debug/app-debug.apk"
+          fi
+          test -s "$APK"
+          unzip -t "$APK"
+          HTML_BYTES=$(unzip -p "$APK" assets/index.html | wc -c)
+          echo "APK file size: $(stat -c%s "$APK") bytes"
+          echo "Bundled index.html size: $HTML_BYTES bytes"
+          test "$HTML_BYTES" -ge 150000 || (echo "ERROR: bundled app HTML is missing or incomplete" && exit 1)
+
       - name: Upload validation APK
         if: steps.signing.outcome != 'success'
         uses: actions/upload-artifact@v4
@@ -74,6 +92,7 @@ jobs:
           name: uswahkasir-validation-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
+          compression-level: 0
 
       - name: Publish APK release
         if: steps.signing.outcome == 'success'
