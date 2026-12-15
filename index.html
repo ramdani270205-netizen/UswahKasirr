@@ -643,7 +643,8 @@
         CUSTOM_OPT: 'uswahkasir_pwa_custom_opt',
         SHOP: 'uswahkasir_pwa_shop',
         CATALOG: 'uswahkasir_pwa_catalog',
-        OPNAME: 'uswahkasir_pwa_opname'
+        OPNAME: 'uswahkasir_pwa_opname',
+        EXPENSES: 'uswahkasir_pwa_expenses'
       };
 
       function safeStorageGet(key) {
@@ -842,6 +843,7 @@
         ruleProfileTab: 'antar_bank',
         modalAwal: DEFAULT_MODAL_AWAL,
         transactions: [],
+        expenses: [],
         balances: buildDefaultBalances(),
         adminRules: buildDefaultAdminRules(),
         customOptions: [],
@@ -975,6 +977,7 @@
           const shopRaw = safeStorageGet(STORAGE_KEYS.SHOP);
           const catRaw = safeStorageGet(STORAGE_KEYS.CATALOG);
           const opRaw = safeStorageGet(STORAGE_KEYS.OPNAME);
+          const expensesRaw = safeStorageGet(STORAGE_KEYS.EXPENSES);
 
           const parsedTx = txRaw ? JSON.parse(txRaw) : createSampleTransactions();
           const parsedBal = balRaw ? JSON.parse(balRaw) : buildDefaultBalances();
@@ -983,6 +986,7 @@
           const parsedShop = shopRaw ? JSON.parse(shopRaw) : null;
           const parsedCat = catRaw ? JSON.parse(catRaw) : buildDefaultCatalog();
           const parsedOp = opRaw ? JSON.parse(opRaw) : {};
+          const parsedExpenses = expensesRaw ? JSON.parse(expensesRaw) : [];
 
           appState.modalAwal = (modRaw !== null && modRaw !== undefined && String(modRaw).trim() !== '')
             ? parseDigits(modRaw)
@@ -1062,6 +1066,7 @@
           };
 
           appState.actualBalances = (parsedOp && typeof parsedOp === 'object') ? { ...parsedOp } : {};
+          appState.expenses = Array.isArray(parsedExpenses) ? parsedExpenses.map((e, i) => ({ id: String(e.id || `EXP-IMP-${i+1}`), date: String(e.date || getTodayIso()), type: e.type === 'staff' ? 'staff' : 'toko', description: String(e.description || 'Pengeluaran'), amount: parseDigits(e.amount) })).filter(e => e.amount > 0) : [];
           appState.draftChannel = getDefaultChannel(appState.formType);
         } catch (_e) {
           appState.modalAwal = DEFAULT_MODAL_AWAL;
@@ -1076,6 +1081,7 @@
           };
           appState.catalog = buildDefaultCatalog();
           appState.actualBalances = {};
+          appState.expenses = [];
           appState.draftChannel = getDefaultChannel(appState.formType);
         }
       }
@@ -1090,6 +1096,7 @@
           safeStorageSet(STORAGE_KEYS.SHOP, JSON.stringify(appState.shop));
           safeStorageSet(STORAGE_KEYS.CATALOG, JSON.stringify(appState.catalog));
           safeStorageSet(STORAGE_KEYS.OPNAME, JSON.stringify(appState.actualBalances));
+          safeStorageSet(STORAGE_KEYS.EXPENSES, JSON.stringify(appState.expenses || []));
         } catch (_e) {
           // Abaikan error penyimpanan
         }
@@ -1741,6 +1748,24 @@
                 </span>
               </div>
 
+              ${appState.reportPeriod === 'month' || appState.reportPeriod === 'all' ? `
+                <section class="bg-white rounded-3xl p-4 shadow-sm border border-sky-100 space-y-3">
+                  <div><h2 class="text-xs font-extrabold text-slate-900">Beban Staff &amp; Beban Toko</h2><p class="text-[10px] text-slate-500 mt-0.5">Catat pengeluaran sesuai tanggal. Beban otomatis mengurangi profit bulan terkait.</p></div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div class="rounded-2xl bg-rose-50 border border-rose-100 p-3"><p class="text-[10px] font-bold text-rose-700">Beban Staff</p><p class="text-sm font-extrabold text-rose-700 mt-1">${formatRupiah(appState.reportPeriod === 'month' ? monthStaffExpense : (appState.expenses || []).filter(e => e.type === 'staff').reduce((n,e) => n + parseDigits(e.amount),0))}</p></div>
+                    <div class="rounded-2xl bg-amber-50 border border-amber-100 p-3"><p class="text-[10px] font-bold text-amber-800">Beban Toko</p><p class="text-sm font-extrabold text-amber-800 mt-1">${formatRupiah(appState.reportPeriod === 'month' ? monthShopExpense : (appState.expenses || []).filter(e => e.type === 'toko').reduce((n,e) => n + parseDigits(e.amount),0))}</p></div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2"><select id="expense-type" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-bold"><option value="staff">Beban Staff</option><option value="toko">Beban Toko</option></select><input id="expense-date" type="date" value="${getTodayIso()}" class="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-semibold" /></div>
+                  <input id="expense-description" type="text" maxlength="70" placeholder="Keterangan (contoh: gaji staff / listrik)" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs" />
+                  <div class="flex gap-2"><input id="expense-amount" type="text" inputmode="numeric" placeholder="Nominal pengeluaran (Rp)" class="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs" /><button type="button" id="btn-add-expense" class="shrink-0 rounded-xl bg-[#0284c7] px-4 text-xs font-extrabold text-white">Tambah</button></div>
+                  <div class="border-t border-slate-100 pt-2 space-y-2"><p class="text-[10px] font-extrabold text-slate-700">${appState.reportPeriod === 'month' ? 'Daftar beban bulan ini' : 'Daftar seluruh beban'}</p>
+                    ${(appState.reportPeriod === 'month' ? monthExpenses : (appState.expenses || [])).slice().sort((a,b) => String(b.date).localeCompare(String(a.date))).map(e => `
+                      <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-2.5"><div class="min-w-0"><p class="text-[11px] font-extrabold text-slate-800 truncate">${escapeHtml(e.description)}</p><p class="text-[9px] text-slate-500">${e.type === 'staff' ? 'Beban Staff' : 'Beban Toko'} • ${escapeHtml(formatDateIndo(e.date))}</p></div><div class="flex items-center gap-2 shrink-0"><span class="text-[11px] font-extrabold text-rose-600">${formatRupiah(e.amount)}</span><button type="button" data-delete-expense="${escapeHtml(e.id)}" class="delete-expense-btn rounded-lg bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-600">Hapus</button></div></div>
+                    `).join('') || '<p class="text-[10px] text-slate-400 text-center py-2">Belum ada beban tercatat.</p>'}
+                  </div>
+                  <div class="rounded-xl bg-slate-900 p-3 text-white flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-300">${appState.reportPeriod === 'month' ? 'Profit bersih bulan ini' : 'Profit bersih keseluruhan'}</span><span class="text-sm font-extrabold">${formatRupiah(displayedProfit)}</span></div>
+                </section>
+              ` : ''}
               ${renderTotalSaldoCard()}
 
               <div class="grid grid-cols-2 gap-2.5">
@@ -2093,6 +2118,13 @@
       function renderLaporanView() {
         const rows = getRowsForPeriod(appState.reportPeriod);
         const totals = calcTotals(rows);
+        const currentMonth = getTodayIso().slice(0, 7);
+        const monthExpenses = (appState.expenses || []).filter(e => String(e.date || '').slice(0, 7) === currentMonth);
+        const monthStaffExpense = monthExpenses.filter(e => e.type === 'staff').reduce((n, e) => n + parseDigits(e.amount), 0);
+        const monthShopExpense = monthExpenses.filter(e => e.type === 'toko').reduce((n, e) => n + parseDigits(e.amount), 0);
+        const monthExpenseTotal = monthStaffExpense + monthShopExpense;
+        const allExpenseTotal = (appState.expenses || []).reduce((n, e) => n + parseDigits(e.amount), 0);
+        const displayedProfit = appState.reportPeriod === 'month' ? totals.totalProfit - monthExpenseTotal : (appState.reportPeriod === 'all' ? totals.totalProfit - allExpenseTotal : totals.totalProfit);
 
         const today = getTodayIso();
         const base = new Date(today + 'T00:00:00');
@@ -2152,7 +2184,8 @@
                     <span class="text-[11px] font-semibold text-emerald-100">Total Profit (Gabungan Trx + Fisik)</span>
                     <span class="text-[10px] font-bold bg-white/20 px-2 py-0.5 rounded-full">${totals.count} Trx</span>
                   </div>
-                  <p class="text-xl font-extrabold mt-1">${formatRupiah(totals.totalProfit)}</p>
+                  <p class="text-xl font-extrabold mt-1">${formatRupiah(displayedProfit)}</p>
+                  ${appState.reportPeriod === 'month' || appState.reportPeriod === 'all' ? `<p class="text-[10px] text-emerald-100 mt-1">Profit kotor ${formatRupiah(totals.totalProfit)} − beban ${formatRupiah(appState.reportPeriod === 'month' ? monthExpenseTotal : allExpenseTotal)}</p>` : ''}
                 </div>
 
                 <div class="grid grid-cols-2 gap-2.5">
@@ -3485,6 +3518,25 @@
           });
         });
 
+        // Event Beban Staff & Beban Toko
+        onEvent('#expense-amount', 'input', e => { e.target.value = formatDigitsInput(parseDigits(e.target.value)); });
+        onEvent('#btn-add-expense', 'click', () => {
+          const type = $('#expense-type')?.value === 'staff' ? 'staff' : 'toko';
+          const date = $('#expense-date')?.value || getTodayIso();
+          const description = ($('#expense-description')?.value || '').trim() || (type === 'staff' ? 'Beban Staff' : 'Beban Toko');
+          const amount = parseDigits($('#expense-amount')?.value);
+          if (!date || amount <= 0) { notify('Isi tanggal dan nominal beban dengan benar.', 'warn'); return; }
+          appState.expenses = appState.expenses || [];
+          appState.expenses.unshift({ id: 'EXP-' + Date.now(), date, type, description, amount });
+          persistState(); notify('Beban berhasil dicatat dan mengurangi profit bulanan.'); renderApp();
+        });
+        document.querySelectorAll('.delete-expense-btn').forEach(btn => {
+          onEvent(btn, 'click', () => {
+            const id = btn.getAttribute('data-delete-expense');
+            appState.expenses = (appState.expenses || []).filter(e => e.id !== id);
+            persistState(); notify('Catatan beban dihapus.'); renderApp();
+          });
+        });
         // Event Laporan
         document.querySelectorAll('.report-date-btn').forEach(btn => {
           onEvent(btn, 'click', () => {
@@ -3685,6 +3737,7 @@
               modalAwal: parseDigits(appState.modalAwal),
               balances: appState.balances,
               actualBalances: appState.actualBalances,
+              expenses: appState.expenses,
               adminRules: appState.adminRules,
               customOptions: appState.customOptions,
               catalog: appState.catalog,
@@ -3751,6 +3804,9 @@
               }
               if (parsed.actualBalances && typeof parsed.actualBalances === 'object') {
                 appState.actualBalances = { ...parsed.actualBalances };
+              }
+              if (Array.isArray(parsed.expenses)) {
+                appState.expenses = parsed.expenses.map((e, i) => ({ id: String(e.id || `EXP-IMP-${i+1}`), date: String(e.date || getTodayIso()), type: e.type === 'staff' ? 'staff' : 'toko', description: String(e.description || 'Pengeluaran'), amount: parseDigits(e.amount) })).filter(e => e.amount > 0);
               }
               if (Array.isArray(parsed.adminRules) && parsed.adminRules.length > 0) {
                 const validKeys = RULE_PROFILES.map(p => p.key);
@@ -3827,6 +3883,7 @@
           appState.adminRules = buildDefaultAdminRules();
           appState.customOptions = [];
           appState.transactions = [];
+          appState.expenses = [];
           appState.draftNominal = 50000;
           appState.draftHargaModal = 20000;
           appState.draftHargaJual = 22000;
