@@ -1691,6 +1691,15 @@
       function renderBerandaView() {
         const today = getTodayIso();
         const todayTotals = calcTotals(appState.transactions.filter(t => t.date === today));
+        const chartBase = new Date(today + 'T00:00:00');
+        const dashboardChartData = [];
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date(chartBase);
+          d.setDate(chartBase.getDate() - i);
+          const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+          const dayStats = calcTotals(appState.transactions.filter(t => t.date === iso));
+          dashboardChartData.push({ iso, label: getDayShort(iso), profit: dayStats.totalProfit, isToday: iso === today });
+        }
         const recent = appState.transactions.slice(0, 5);
         const cashBalance = parseSignedInt(appState.balances.cash);
         const st = evaluateShiftStatus();
@@ -1748,6 +1757,21 @@
                   <p class="text-[10px] font-semibold text-emerald-700 mt-0.5">Profit: ${formatRupiah(todayTotals.profitFisik, true)}</p>
                 </div>
               </div>
+
+              <section class="bg-white rounded-3xl p-4 shadow-sm border border-sky-100">
+                <div class="flex items-center justify-between mb-2">
+                  <div>
+                    <h2 class="text-xs font-extrabold text-slate-900">Grafik Profit 7 Hari</h2>
+                    <p class="text-[10px] text-slate-500 mt-0.5">Perkembangan keuntungan harian konter</p>
+                  </div>
+                  <span class="text-[10px] font-bold text-[#0284c7] bg-sky-50 px-2 py-1 rounded-full">7 Hari</span>
+                </div>
+                ${renderSvgProfitChart(dashboardChartData)}
+                <div class="flex items-center justify-between text-[10px] text-slate-500 mt-1">
+                  <span>6 hari sebelumnya</span>
+                  <span class="font-bold text-[#0284c7]">Hari ini</span>
+                </div>
+              </section>
 
               ${renderEntryBox()}
 
