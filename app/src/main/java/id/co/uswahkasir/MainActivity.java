@@ -1,6 +1,13 @@
 package id.co.uswahkasir;
 
 import android.app.Activity;
+import android.content.ContentValues;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.webkit.JavascriptInterface;
+import android.widget.Toast;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.webkit.WebChromeClient;
@@ -15,6 +22,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
@@ -44,6 +52,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
         webView.setWebChromeClient(new WebChromeClient());
+        webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -77,6 +86,49 @@ public class MainActivity extends Activity {
         Thread updateThread = new Thread(this::downloadAppUpdate, "uswah-app-updater");
         updateThread.setDaemon(true);
         updateThread.start();
+    }
+
+
+    private class AndroidBridge {
+        @JavascriptInterface
+        public String saveBackupJson(String requestedName, String json) {
+            if (json == null || json.length() > 20 * 1024 * 1024) return "ERROR:Ukuran backup tidak valid";
+            String safeName = requestedName == null ? "UswahKasir_Backup.json" : requestedName.replaceAll("[^A-Za-z0-9._-]", "_");
+            if (!safeName.toLowerCase().endsWith(".json")) safeName += ".json";
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, "application/json");
+                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                    values.put(MediaStore.Downloads.IS_PENDING, 1);
+                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri == null) return "ERROR:Tidak bisa membuat file di Download";
+                    try (OutputStream output = getContentResolver().openOutputStream(uri)) {
+                        if (output == null) throw new IllegalStateException("Tidak bisa membuka file");
+                        output.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        output.flush();
+                    } catch (Exception error) {
+                        getContentResolver().delete(uri, null, null);
+                        throw error;
+                    }
+                    ContentValues ready = new ContentValues();
+                    ready.put(MediaStore.Downloads.IS_PENDING, 0);
+                    getContentResolver().update(uri, ready, null, null);
+                } else {
+                    File directory = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "");
+                    if (!directory.exists() && !directory.mkdirs()) return "ERROR:Tidak bisa membuat folder backup";
+                    File target = new File(directory, safeName);
+                    try (FileOutputStream output = new FileOutputStream(target)) {
+                        output.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        output.getFD().sync();
+                    }
+                }
+                return "OK:" + safeName;
+            } catch (Exception error) {
+                return "ERROR:" + (error.getMessage() == null ? "Gagal menyimpan file" : error.getMessage());
+            }
+        }
     }
 
     private File getUpdatedAppFile() {
