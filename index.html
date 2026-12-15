@@ -4012,8 +4012,56 @@
         }
       }
 
+      let ukLastBackAt = 0;
+      function handleUswahBack() {
+        const demoRoot = document.getElementById('uk-demo-root');
+        if (demoRoot && demoRoot.style.display !== 'none') {
+          window.dispatchEvent(new CustomEvent('uk-demo-back'));
+          return;
+        }
+        const modal = $('#modal-overlay');
+        if (modal && !modal.classList.contains('hidden')) {
+          hideModal();
+          return;
+        }
+        if (appState.reportExpenseView) {
+          appState.reportExpenseView = '';
+          appState.tab = 'laporan';
+          renderApp();
+          return;
+        }
+        if (appState.tab !== 'beranda') {
+          appState.tab = 'beranda';
+          appState.reportExpenseView = '';
+          renderApp();
+          return;
+        }
+        const now = Date.now();
+        if (now - ukLastBackAt < 2000) {
+          // Beri kesempatan Android/WebView menutup aplikasi secara normal.
+          ukLastBackAt = 0;
+          return;
+        }
+        ukLastBackAt = now;
+        notify('Ketuk tombol kembali sekali lagi untuk keluar', 'info');
+      }
+      function setupUswahBackNavigation() {
+        history.pushState({ uswah: true }, '', location.href);
+        window.addEventListener('popstate', () => {
+          handleUswahBack();
+          history.pushState({ uswah: true }, '', location.href);
+        });
+        document.addEventListener('keydown', e => {
+          if (e.key === 'Escape' || e.key === 'Backspace') {
+            e.preventDefault();
+            handleUswahBack();
+          }
+        });
+      }
+
       function bootstrapApp() {
         try {
+          setupUswahBackNavigation();
           initPwaRuntime();
           refreshInstallBar();
 
@@ -4142,6 +4190,13 @@
   if(view==='accounts')renderAccounts(a);else renderHome(a);
   $('uk-demo-menu')?.addEventListener('click',()=>{root.style.display='block';bar.style.display='none';view='home';render();});
  }
+ window.addEventListener('uk-demo-back',()=>{
+  if(view!=='home'){view='home';render();return;}
+  const now=Date.now();
+  if(now-(window.__ukDemoBackAt||0)<2000){window.__ukDemoBackAt=0;return;}
+  window.__ukDemoBackAt=now;
+  alert('Ketuk tombol kembali sekali lagi untuk keluar.');
+ });
  $('uk-demo-logout').onclick=()=>{if(!confirm('Logout dari akun '+(accounts.find(x=>x.id===current?.id)?.name||'')+'?'))return;localStorage.removeItem(SESSION);current=null;view='home';loginPage();};
  if(current){render();}else{loginPage();}
 })();
