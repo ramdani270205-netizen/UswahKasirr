@@ -4052,5 +4052,100 @@
       }
     })();
   </script>
+
+<style>
+#uk-demo-root{position:fixed;inset:0;z-index:99999;background:#eff8ff;color:#0f172a;overflow:auto;font-family:Inter,system-ui,sans-serif}
+#uk-demo-root *{box-sizing:border-box}
+.ukd-wrap{max-width:480px;margin:auto;min-height:100%;padding:22px 16px 36px}
+.ukd-card{background:white;border:1px solid #dbeafe;border-radius:20px;padding:16px;box-shadow:0 8px 24px #0f172a0b;margin:12px 0}
+.ukd-btn{border:0;border-radius:13px;padding:12px 15px;background:#0284c7;color:white;font-weight:800;cursor:pointer}
+.ukd-btn.secondary{background:#e0f2fe;color:#075985}
+.ukd-btn.danger{background:#fee2e2;color:#991b1b}
+.ukd-input,.ukd-select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:12px;background:white;margin:5px 0 12px;color:#0f172a}
+.ukd-muted{color:#64748b;font-size:12px}.ukd-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ukd-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ukd-stat{background:#f1f5f9;border-radius:14px;padding:13px}.ukd-stat b{display:block;font-size:20px;margin-top:5px}
+.ukd-chip{font-size:11px;background:#e0f2fe;color:#075985;padding:5px 9px;border-radius:99px;font-weight:800}
+#uk-demo-bar{position:fixed;z-index:9998;bottom:10px;left:50%;transform:translateX(-50%);background:#075985;color:white;border-radius:999px;padding:8px 12px;display:none;align-items:center;gap:9px;box-shadow:0 5px 20px #0f172a44;font-size:12px;white-space:nowrap}
+#uk-demo-bar button{background:white;color:#075985;border:0;border-radius:99px;padding:7px 10px;font-weight:800}
+</style>
+<div id="uk-demo-root">
+ <div class="ukd-wrap" id="uk-demo-content"></div>
+</div>
+<div id="uk-demo-bar"><span id="uk-demo-who"></span><button id="uk-demo-menu">Akun</button><button id="uk-demo-logout">Logout</button></div>
+<script>
+(function(){
+ const KEY='uk_demo_accounts_v1', SESSION='uk_demo_session_v1', SHIFT='uk_demo_shift_v1';
+ const branches=Array.from({length:13},(_,i)=>'UC '+(i+1));
+ const initial=[
+  {id:'eva',name:'Eva',username:'eva',password:'eva123',role:'karyawan',branch:'UC 3'},
+  {id:'ramdani',name:'Ramdani',username:'ramdani',password:'ramdani123',role:'karyawan',branch:'UC 3'},
+  {id:'kepala3',name:'Kepala Toko UC 3',username:'kepala3',password:'kepala303',role:'kepala',branch:'UC 3'},
+  {id:'ceo',name:'CEO',username:'ceo',password:'ceo12345',role:'ceo',branch:'Semua Cabang'}
+ ];
+ const $=id=>document.getElementById(id);
+ const read=(k,d)=>{try{const x=localStorage.getItem(k);return x?JSON.parse(x):d}catch(e){return d}};
+ const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+ let accounts=read(KEY,null)||initial;
+ if(!read(KEY,null))write(KEY,accounts);
+ let current=read(SESSION,null);
+ let view='home';
+ const root=$('uk-demo-root'), content=$('uk-demo-content'), bar=$('uk-demo-bar');
+ const roleLabel=r=>r==='ceo'?'CEO':r==='kepala'?'Kepala Toko':'Karyawan';
+ function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+ function selectOptions(arr,val){return arr.map(x=>'<option '+(x===val?'selected':'')+'>'+esc(x)+'</option>').join('');}
+ function loginPage(){
+  root.style.display='block';bar.style.display='none';
+  content.innerHTML='<div style="text-align:center;padding:22px 0 12px"><div style="font-size:38px;font-weight:950;color:#0284c7">UswahKasirr</div><div class="ukd-muted">Sistem Kasir Terintegrasi · Mode Uji Coba</div><h2 style="margin:24px 0 4px">Selamat Datang</h2><div class="ukd-muted">Pilih akun Anda untuk melanjutkan</div></div>'+
+   accounts.map(a=>'<button class="ukd-card ukd-row" style="width:100%;text-align:left;cursor:pointer" data-pick="'+esc(a.id)+'"><span><b>'+esc(a.name)+'</b><br><span class="ukd-muted">'+roleLabel(a.role)+' · '+esc(a.branch)+'</span></span><span style="font-size:22px;color:#0284c7">›</span></button>').join('')+
+   '<div class="ukd-card"><b>Masuk dengan password pribadi</b><form id="uk-login-form"><label class="ukd-muted">Akun terpilih</label><input class="ukd-input" id="uk-login-name" readonly placeholder="Pilih nama di atas"><input type="hidden" id="uk-login-id"><label class="ukd-muted">Password</label><input class="ukd-input" id="uk-login-pass" type="password" placeholder="Masukkan password" required><button class="ukd-btn" style="width:100%">Masuk</button><p id="uk-login-error" class="ukd-muted" style="color:#dc2626"></p></form></div>'+
+   '<div class="ukd-muted" style="text-align:center">Akun demo: Eva / eva123 · Ramdani / ramdani123 · Kepala / kepala303 · CEO / ceo12345</div>';
+  content.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const a=accounts.find(x=>x.id===b.dataset.pick);$('uk-login-id').value=a.id;$('uk-login-name').value=a.name;$('uk-login-pass').focus();});
+  $('uk-login-form').onsubmit=e=>{e.preventDefault();const a=accounts.find(x=>x.id===$('uk-login-id').value);if(!a||a.password!==$('uk-login-pass').value){$('uk-login-error').textContent='Nama akun atau password salah.';return;}current={id:a.id};write(SESSION,current);view='home';render();};
+ }
+ function shell(title,sub,body){
+  content.innerHTML='<div class="ukd-row"><div><div style="font-size:27px;font-weight:950;color:#0284c7">UswahKasirr</div><div class="ukd-muted">'+esc(sub)+'</div></div><span class="ukd-chip">PROTOTYPE</span></div><h2 style="margin:24px 0 4px">'+title+'</h2>'+body+'<div class="ukd-muted" style="text-align:center;margin:24px 0">Mode uji coba · Data laporan di bawah adalah simulasi</div>';
+ }
+ function renderHome(a){
+  const isAdmin=a.role!=='karyawan';
+  let body='';
+  if(a.role==='karyawan'){
+   const sh=read(SHIFT,{});
+   const active=sh[a.id];
+   body+='<div class="ukd-card"><b>Halo, '+esc(a.name)+'!</b><p class="ukd-muted">'+esc(a.branch)+' · Pilih shift sebelum mulai bekerja.</p><label class="ukd-muted">Shift kerja</label><select class="ukd-select" id="uk-shift"><option>Shift 1 · Pagi–Sore</option><option>Shift 2 · Sore–Malam</option></select><button class="ukd-btn" id="uk-start-shift" style="width:100%">'+(active?'Shift sedang berjalan':'Mulai Shift')+'</button><p class="ukd-muted" id="uk-shift-status">'+(active?'Aktif: '+esc(active.name)+' sejak '+esc(active.started):'Belum mulai shift')+'</p><button class="ukd-btn secondary" id="uk-end-shift" style="width:100%;margin-top:8px">Akhiri Shift</button></div><div class="ukd-card"><b>Menu kasir lama</b><p class="ukd-muted">Setelah masuk, lu bisa lanjut ke aplikasi kasir yang sudah ada. Prototype login ini tidak mengubah transaksi, saldo, stok, atau riwayat.</p><button class="ukd-btn" id="uk-open-cashier" style="width:100%">Buka Aplikasi Kasir</button></div>';
+  } else {
+   body+='<div class="ukd-grid"><div class="ukd-stat"><span class="ukd-muted">Omzet hari ini</span><b>Rp6,7 jt</b></div><div class="ukd-stat"><span class="ukd-muted">Profit hari ini</span><b>Rp670 rb</b></div><div class="ukd-stat"><span class="ukd-muted">Transaksi</span><b>93</b></div><div class="ukd-stat"><span class="ukd-muted">Cabang dipantau</span><b>'+(a.role==='ceo'?'13':'1')+'</b></div></div><div class="ukd-card"><b>Ringkasan per shift · '+esc(a.branch)+'</b><div class="ukd-row" style="margin-top:14px"><span>Shift 1 · Eva</span><b>Rp2,5 jt</b></div><div class="ukd-muted">Profit Rp250 rb · 35 transaksi</div><hr style="margin:12px 0;border-color:#e2e8f0"><div class="ukd-row"><span>Shift 2 · Ramdani</span><b>Rp4,2 jt</b></div><div class="ukd-muted">Profit Rp420 rb · 58 transaksi</div></div>';
+   if(a.role==='ceo'){body+='<div class="ukd-card"><b>Seluruh cabang UC 1–13</b><div class="ukd-muted">Pilih cabang untuk melihat laporan.</div><select id="uk-branch-filter" class="ukd-select">'+selectOptions(branches,'UC 3')+'</select><div id="uk-branch-result" class="ukd-stat"><span class="ukd-muted">Contoh UC 3</span><b>Omzet Rp45,5 jt</b><span class="ukd-muted">Profit Rp4,5 jt · data simulasi</span></div></div>';}
+  }
+  body+='<div class="ukd-card"><b>Pengaturan akun</b><p class="ukd-muted">Kelola akun staff yang berganti, buat akun baru, atau hapus akun yang sudah tidak digunakan.</p>'+(isAdmin?'<button class="ukd-btn secondary" id="uk-manage-accounts" style="width:100%">Kelola Akun Karyawan</button>':'<span class="ukd-muted">Menu pengelolaan akun hanya untuk kepala toko dan CEO.</span>')+'</div>';
+  shell('Dashboard '+roleLabel(a.role),a.name+' · '+a.branch,body);
+  if(a.role==='karyawan'){
+   $('uk-start-shift').onclick=()=>{const sh=read(SHIFT,{});if(sh[a.id])return;sh[a.id]={name:$('uk-shift').value,started:new Date().toLocaleString('id-ID')};write(SHIFT,sh);render();};
+   $('uk-end-shift').onclick=()=>{const sh=read(SHIFT,{});if(!sh[a.id]){alert('Belum ada shift aktif.');return;}delete sh[a.id];write(SHIFT,sh);render();};
+   $('uk-open-cashier').onclick=()=>{root.style.display='none';bar.style.display='flex';};
+  }
+  if(a.role==='ceo')$('uk-branch-filter').onchange=e=>{$('uk-branch-result').innerHTML='<span class="ukd-muted">Contoh '+esc(e.target.value)+'</span><b>Omzet Rp45,5 jt</b><span class="ukd-muted">Profit Rp4,5 jt · data simulasi</span>';};
+  const manage=$('uk-manage-accounts');if(manage)manage.onclick=()=>{view='accounts';render();};
+ }
+ function renderAccounts(a){
+  if(a.role==='karyawan'){view='home';render();return;}
+  const rows=accounts.map(x=>'<div class="ukd-row" style="padding:12px 0;border-bottom:1px solid #e2e8f0"><div><b>'+esc(x.name)+'</b><div class="ukd-muted">'+roleLabel(x.role)+' · '+esc(x.branch)+'</div></div><button class="ukd-btn danger" data-delete="'+esc(x.id)+'" '+(x.id===a.id?'disabled title="Tidak bisa menghapus akun sendiri"':'')+'>Hapus</button></div>').join('');
+  shell('Kelola Akun','Tambah atau hapus akun karyawan', '<button class="ukd-btn secondary" id="uk-back-home">← Kembali</button><div class="ukd-card"><b>Daftar akun</b>'+rows+'</div><div class="ukd-card"><b>Tambah akun baru</b><form id="uk-add-form"><label class="ukd-muted">Nama karyawan</label><input id="uk-new-name" class="ukd-input" required placeholder="Contoh: Siti"><label class="ukd-muted">Username</label><input id="uk-new-user" class="ukd-input" required placeholder="Username unik"><label class="ukd-muted">Password pribadi</label><input id="uk-new-pass" class="ukd-input" required minlength="6" placeholder="Minimal 6 karakter" type="password"><label class="ukd-muted">Cabang</label><select id="uk-new-branch" class="ukd-select">'+selectOptions(branches,a.role==='ceo'?'UC 3':a.branch)+'</select><label class="ukd-muted">Jabatan</label><select id="uk-new-role" class="ukd-select"><option value="karyawan">Karyawan</option><option value="kepala">Kepala Toko</option></select><button class="ukd-btn" style="width:100%">Simpan Akun</button></form><p class="ukd-muted">Akun baru langsung tersedia di halaman pemilihan akun. Username harus unik.</p></div>');
+  $('uk-back-home').onclick=()=>{view='home';render();};
+  $('uk-add-form').onsubmit=e=>{e.preventDefault();const username=$('uk-new-user').value.trim().toLowerCase();if(accounts.some(x=>x.username.toLowerCase()===username)){alert('Username sudah digunakan.');return;}accounts.push({id:'staff_'+Date.now(),name:$('uk-new-name').value.trim(),username,password:$('uk-new-pass').value,role:$('uk-new-role').value,branch:a.role==='ceo'?$('uk-new-branch').value:a.branch});write(KEY,accounts);alert('Akun berhasil ditambahkan.');render();};
+  content.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{const target=accounts.find(x=>x.id===b.dataset.delete);if(!target)return;if(!confirm('Hapus akun '+target.name+'? Akun tidak bisa login lagi. Data transaksi lama tetap dipertahankan.'))return;accounts=accounts.filter(x=>x.id!==target.id);write(KEY,accounts);const sh=read(SHIFT,{});delete sh[target.id];write(SHIFT,sh);render();});
+ }
+ function render(){
+  const a=accounts.find(x=>x.id===current?.id);
+  if(!a){current=null;localStorage.removeItem(SESSION);loginPage();return;}
+  root.style.display='block';bar.style.display='none';
+  if(view==='accounts')renderAccounts(a);else renderHome(a);
+  $('uk-demo-menu')?.addEventListener('click',()=>{root.style.display='block';bar.style.display='none';view='home';render();});
+ }
+ $('uk-demo-logout').onclick=()=>{if(!confirm('Logout dari akun '+(accounts.find(x=>x.id===current?.id)?.name||'')+'?'))return;localStorage.removeItem(SESSION);current=null;view='home';loginPage();};
+ if(current){render();}else{loginPage();}
+})();
+</script>
+
 </body>
 </html>
