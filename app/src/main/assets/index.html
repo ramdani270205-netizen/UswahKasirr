@@ -489,7 +489,7 @@
       const BANK_CHANNELS = ['BRI', 'BCA', 'BNI', 'Mandiri', 'SeaBank', 'Bank Jago', 'BSI'];
       const EWALLET_CHANNELS = ['DANA', 'OVO', 'GoPay', 'ShopeePay', 'LinkAja'];
       const SERVER_CHANNELS = ['Bukalapak', 'Propana'];
-      const EXTRA_TARIK_CHANNELS = ['Dana Bisnis', 'QRIS'];
+      const EXTRA_TARIK_CHANNELS = ['Dana Bisnis', 'QRIS', 'BukuPay', 'BukuAgent'];
 
       const TARIK_TUNAI_OPTIONS = [...BANK_CHANNELS, ...EWALLET_CHANNELS, ...EXTRA_TARIK_CHANNELS];
       const TRANSFER_BANK_SOURCES = [...BANK_CHANNELS];
@@ -499,8 +499,7 @@
       const ALL_BASE_CHANNELS = [
         'cash',
         ...BANK_CHANNELS,
-        'Dana Bisnis',
-        'QRIS',
+        ...EXTRA_TARIK_CHANNELS,
         ...EWALLET_CHANNELS,
         ...SERVER_CHANNELS
       ];
@@ -553,8 +552,7 @@
         if (!key || key === 'cash') return 'Cash (Laci Kasir)';
         const known = [
           ...BANK_CHANNELS,
-          'Dana Bisnis',
-          'QRIS',
+          ...EXTRA_TARIK_CHANNELS,
           ...EWALLET_CHANNELS,
           ...SERVER_CHANNELS,
           ...(appState.customOptions || [])
@@ -658,16 +656,11 @@
       }
 
       function buildDefaultBalances() {
-        const map = { cash: 2000000 };
+        const map = { cash: 0 };
         ALL_BASE_CHANNELS.forEach(ch => {
           if (ch === 'cash') return;
           const k = slugifyChannel(ch);
-          if (ch === 'SeaBank') map[k] = 1000000;
-          else if (ch === 'BCA') map[k] = 1000000;
-          else if (ch === 'DANA') map[k] = 500000;
-          else if (ch === 'Bukalapak') map[k] = 250000;
-          else if (ch === 'Propana') map[k] = 250000;
-          else map[k] = 0;
+          map[k] = 0;
         });
         return map;
       }
@@ -1054,6 +1047,11 @@
             });
           }
           baseBal.cash = parseSignedInt(baseBal.cash);
+          if (safeStorageGet('uswahkasir_balance_reset_v2') !== '1') {
+            Object.keys(baseBal).forEach(k => { baseBal[k] = 0; });
+            safeStorageSet('uswahkasir_balance_reset_v2', '1');
+            safeStorageSet(STORAGE_KEYS.BALANCES, JSON.stringify(baseBal));
+          }
           appState.balances = baseBal;
 
           const validKeys = RULE_PROFILES.map(p => p.key);
