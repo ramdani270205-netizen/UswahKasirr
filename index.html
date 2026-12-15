@@ -838,6 +838,7 @@
         historySearch: '',
         historyScope: 'today',
         reportPeriod: 'today',
+        reportSelectedDate: getTodayIso(),
         ruleProfileTab: 'antar_bank',
         modalAwal: DEFAULT_MODAL_AWAL,
         transactions: [],
@@ -1980,6 +1981,79 @@
         `;
       }
 
+      function renderReportDateHistory() {
+        const dates = [...new Set(appState.transactions.map(tx => tx.date).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+        if (!dates.length) {
+          return `
+            <section class="bg-white rounded-3xl p-4 shadow-sm border border-sky-100">
+              <h2 class="text-xs font-extrabold text-slate-900 mb-2">Riwayat Laporan per Tanggal</h2>
+              <p class="text-xs text-slate-400 text-center py-4">Belum ada transaksi tercatat.</p>
+            </section>
+          `;
+        }
+        if (!dates.includes(appState.reportSelectedDate)) appState.reportSelectedDate = dates[0];
+        const selectedRows = appState.transactions
+          .filter(tx => tx.date === appState.reportSelectedDate)
+          .sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')));
+        const daily = calcTotals(selectedRows);
+        return `
+          <section class="bg-white rounded-3xl p-4 shadow-sm border border-sky-100 space-y-3">
+            <div>
+              <h2 class="text-xs font-extrabold text-slate-900">Riwayat Laporan per Tanggal</h2>
+              <p class="text-[10px] text-slate-500 mt-0.5">Pilih tanggal untuk melihat semua transaksi pada hari tersebut.</p>
+            </div>
+            <div class="space-y-1.5">
+              ${dates.map(date => {
+                const dayRows = appState.transactions.filter(tx => tx.date === date);
+                const dayTotals = calcTotals(dayRows);
+                const active = date === appState.reportSelectedDate;
+                return `
+                  <button type="button" data-report-date="${escapeHtml(date)}"
+                    class="report-date-btn w-full flex items-center justify-between gap-2 p-3 rounded-2xl border text-left transition ${active ? 'bg-sky-50 border-sky-300' : 'bg-slate-50 border-slate-100'}">
+                    <span class="min-w-0">
+                      <span class="block text-xs font-extrabold ${active ? 'text-[#0284c7]' : 'text-slate-800'}">${escapeHtml(formatDateIndo(date))}</span>
+                      <span class="block text-[10px] text-slate-500 mt-0.5">${dayRows.length} transaksi</span>
+                    </span>
+                    <span class="text-right shrink-0">
+                      <span class="block text-xs font-extrabold text-emerald-700">${formatRupiah(dayTotals.totalProfit, true)}</span>
+                      <span class="block text-[9px] text-slate-400">Profit harian</span>
+                    </span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            <div class="border-t border-slate-100 pt-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-xs font-extrabold text-slate-900">${escapeHtml(formatDateIndo(appState.reportSelectedDate))}</h3>
+                <span class="text-[10px] font-bold text-slate-500">${daily.count} transaksi</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="rounded-xl bg-sky-50 p-2">
+                  <p class="text-[9px] font-bold text-slate-500">Omset</p>
+                  <p class="text-xs font-extrabold text-slate-900">${formatRupiah(daily.totalOmzet)}</p>
+                </div>
+                <div class="rounded-xl bg-emerald-50 p-2">
+                  <p class="text-[9px] font-bold text-slate-500">Total Profit</p>
+                  <p class="text-xs font-extrabold text-emerald-700">${formatRupiah(daily.totalProfit, true)}</p>
+                </div>
+              </div>
+              ${selectedRows.length ? selectedRows.map(tx => `
+                <div class="flex items-center justify-between gap-2 py-2 border-b border-slate-100 last:border-0">
+                  <div class="min-w-0">
+                    <p class="text-[11px] font-extrabold text-slate-800 truncate">${escapeHtml(tx.type)} • ${escapeHtml(tx.channelLabel || '-')}</p>
+                    <p class="text-[9.5px] text-slate-400">${escapeHtml(tx.time || '-')} • ${escapeHtml(tx.shift || 'Shift 1')} (${escapeHtml(tx.operator || 'Eva')})</p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <p class="text-[11px] font-extrabold text-slate-800">${formatRupiah(tx.nominal)}</p>
+                    <p class="text-[9.5px] font-bold ${parseSignedInt(tx.adminFee) < 0 ? 'text-rose-600' : 'text-emerald-700'}">Profit ${formatRupiah(tx.adminFee, true)}</p>
+                  </div>
+                </div>
+              `).join('') : '<p class="text-xs text-slate-400 text-center py-3">Tidak ada transaksi pada tanggal ini.</p>'}
+            </div>
+          </section>
+        `;
+      }
+
       function renderLaporanView() {
         const rows = getRowsForPeriod(appState.reportPeriod);
         const totals = calcTotals(rows);
@@ -2013,13 +2087,9 @@
 
         const expectedSaldo = getTotalSaldoYangHarusAda();
         const keys = getTrackedBalanceKeys();
-        const actualTotal = keys.reduce((sum, k) => {
-          const saved = appState.actualBalances[k];
-          const val = (saved !== undefined && saved !== null && String(saved).trim() !== '')
-            ? parseDigits(saved)
-            : Math.max(0, parseSignedInt(appState.balances[k]));
-          return sum + val;
-        }, 0);
+        // Laporan memakai sumber saldo yang sama dengan menu Atur.
+        // actualBalances hanya untuk input opname WA, bukan saldo berjalan.
+        const actualTotal = getTotalCashAndChannels();
         const selisihTotal = actualTotal - expectedSaldo;
 
         return `
@@ -2071,7 +2141,7 @@
                 <div class="flex items-center justify-between gap-2">
                   <div>
                     <h2 class="text-xs font-extrabold text-slate-900">Rekonsiliasi Cash &amp; Kanal Asli</h2>
-                    <p class="text-[10.5px] text-slate-500">Bandingkan saldo fisik/kanal asli dengan Total Saldo Harus Ada</p>
+                    <p class="text-[10.5px] text-slate-500">Saldo diambil langsung dari menu Atur, lalu dibandingkan dengan modal awal + profit hari ini.</p>
                   </div>
                   <button type="button" id="btn-open-wa-modal"
                     class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shrink-0">
@@ -2098,6 +2168,8 @@
                 </div>
                 ${renderSvgProfitChart(chartData)}
               </section>
+
+              ${renderReportDateHistory()}
 
               <section class="bg-white rounded-3xl p-4 shadow-sm border border-sky-100 space-y-2.5">
                 <h2 class="text-xs font-extrabold text-slate-900">Ringkasan per Layanan</h2>
@@ -3323,6 +3395,13 @@
         });
 
         // Event Laporan
+        document.querySelectorAll('.report-date-btn').forEach(btn => {
+          onEvent(btn, 'click', () => {
+            appState.reportSelectedDate = btn.getAttribute('data-report-date') || getTodayIso();
+            renderApp();
+          });
+        });
+
         document.querySelectorAll('.report-period-btn').forEach(btn => {
           onEvent(btn, 'click', () => {
             appState.reportPeriod = btn.getAttribute('data-report-period') || 'today';
