@@ -21,6 +21,9 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Sync web app into Android assets
+        run: cp index.html app/src/main/assets/index.html
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
