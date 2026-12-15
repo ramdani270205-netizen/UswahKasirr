@@ -2269,6 +2269,7 @@
             </div>
 
             <div class="space-y-2">
+              ${cat === 'Voucher' ? `<div class="grid grid-cols-2 gap-2">${VOUCHER_OPERATORS.map(op => { const total = items.filter(it => it.operator === op.name).reduce((sum,it) => sum + it.stock,0); return `<div class="rounded-xl border border-sky-100 bg-sky-50/60 p-2 flex items-center gap-2">${getOperatorBadge(op.name)}<div><p class="text-[10px] font-bold text-slate-500">${op.name}</p><p class="text-sm font-extrabold text-slate-900">${total} stok</p></div></div>`; }).join('')}</div>` : ''}
               ${items.length === 0 ? `
                 <p class="text-xs text-slate-400 text-center py-3">Belum ada item ${escapeHtml(cat)}.</p>
               ` : items.map(item => {
@@ -2286,6 +2287,7 @@
                       </p>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" data-add-stock-cat="${escapeHtml(cat)}" data-add-stock-id="${escapeHtml(item.id)}" class="add-stock-item-btn px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-[10.5px] font-bold">+ Stok</button>
                       <button type="button" data-edit-cat="${escapeHtml(cat)}" data-edit-id="${escapeHtml(item.id)}"
                         class="edit-cat-item-btn px-2.5 py-1.5 rounded-xl bg-sky-50 text-[#0284c7] text-[10.5px] font-bold">
                         Edit Stok
@@ -2615,6 +2617,14 @@
         `);
 
         onEvent('#m-detail-close', 'click', hideModal);
+      }
+
+      function openStockAdjustModal(category, itemId) {
+        const item = getCatalogList(category).find(x => x.id === itemId);
+        if (!item) return;
+        showModal(`<div><h3 class="text-base font-extrabold text-slate-900 mb-1">Tambah Stok</h3><p class="text-[11px] text-slate-500 mb-3">${escapeHtml(item.name)}${category === 'Voucher' ? ' • ' + escapeHtml(item.operator) : ''}</p><p class="text-xs text-slate-600 mb-2">Stok sekarang: <strong>${item.stock}</strong></p><label for="m-stock-add" class="text-[11px] font-bold text-slate-700 block mb-1">Jumlah stok yang ditambahkan</label><input id="m-stock-add" type="number" min="1" step="1" value="1" class="w-full rounded-2xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-sm font-extrabold"/><div class="grid grid-cols-2 gap-2 mt-4"><button type="button" id="m-stock-cancel" class="py-2.5 rounded-2xl bg-slate-100 text-slate-700 text-xs font-bold">Batal</button><button type="button" id="m-stock-save" class="py-2.5 rounded-2xl bg-[#0284c7] text-white text-xs font-extrabold">Tambah Stok</button></div></div>`);
+        onEvent('#m-stock-cancel','click',hideModal);
+        onEvent('#m-stock-save','click',()=>{const amount=parseDigits($('#m-stock-add')?.value);if(amount<1){notify('Jumlah stok minimal 1.','warn');return;}appState.catalog[category]=getCatalogList(category).map(x=>x.id===itemId?{...x,stock:x.stock+amount}:x);persistState();hideModal();notify('Stok '+item.name+' bertambah '+amount+'.');renderApp();});
       }
 
       function openCatalogModal(category, itemId = null) {
@@ -3556,6 +3566,8 @@
         onEvent('#btn-add-catalog-item', 'click', () => {
           openCatalogModal(appState.editCatalogTab, null);
         });
+
+        document.querySelectorAll('.add-stock-item-btn').forEach(btn => { onEvent(btn, 'click', () => openStockAdjustModal(btn.getAttribute('data-add-stock-cat'), btn.getAttribute('data-add-stock-id'))); });
 
         document.querySelectorAll('.edit-cat-item-btn').forEach(btn => {
           onEvent(btn, 'click', () => {
