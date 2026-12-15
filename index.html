@@ -3619,16 +3619,27 @@
               catalog: appState.catalog,
               transactions: appState.transactions
             };
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `UswahKasir_Backup_${getTodayIso()}.json`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            notify('Backup JSON berhasil diunduh.');
+            const fileName = `UswahKasir_Backup_${getTodayIso()}.json`;
+            const jsonData = JSON.stringify(payload, null, 2);
+            if (window.AndroidBridge && typeof window.AndroidBridge.saveBackupJson === 'function') {
+              const result = window.AndroidBridge.saveBackupJson(fileName, jsonData);
+              if (String(result).startsWith('OK:')) {
+                notify('Backup tersimpan di folder Download: ' + fileName);
+              } else {
+                notify('Gagal menyimpan backup: ' + String(result).replace(/^ERROR:/, ''), 'warn');
+              }
+            } else {
+              const blob = new Blob([jsonData], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              setTimeout(() => URL.revokeObjectURL(url), 1500);
+              notify('File backup sedang diunduh.');
+            }
           } catch (_e) {
             notify('Gagal mengunduh backup JSON.', 'warn');
           }
