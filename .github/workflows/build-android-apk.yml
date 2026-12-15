@@ -1,8 +1,8 @@
-name: Build Uswah Kasir APK
+name: Build YadiCell APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "yadicell" ]
     paths:
       - "index.html"
       - "app/**"
@@ -43,9 +43,9 @@ jobs:
       - name: Publish APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-apk
-          name: Uswah Kasir Android APK
-          body: APK Android Uswah Kasir yang dibangun otomatis dari aplikasi.
+          tag_name: yadicell-apk
+          name: YadiCell Android APK
+          body: APK Android YadiCell yang dibangun otomatis dari aplikasi.
           files: app/build/outputs/apk/debug/app-debug.apk
           overwrite_files: true
           make_latest: true
