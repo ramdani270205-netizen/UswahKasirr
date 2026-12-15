@@ -839,6 +839,7 @@
         historySearch: '',
         historyScope: 'today',
         reportPeriod: 'today',
+        reportExpenseView: '',
         reportSelectedDate: getTodayIso(),
         ruleProfileTab: 'antar_bank',
         modalAwal: DEFAULT_MODAL_AWAL,
@@ -1970,6 +1971,15 @@
                 }).join('')}
               </div>
             </div>
+
+              <section class="rounded-3xl border border-rose-100 bg-white p-4 shadow-sm space-y-2.5">
+                <div class="flex items-center justify-between"><h2 class="text-xs font-extrabold text-slate-900">Riwayat Beban</h2><span class="text-[10px] font-bold text-slate-500">${(appState.expenses || []).filter(e => appState.historyScope === 'all' || e.date === today).length} catatan</span></div>
+                ${(appState.expenses || []).filter(e => appState.historyScope === 'all' || e.date === today).filter(e => !query || String(e.description).toLowerCase().includes(query) || (e.type === 'staff' ? 'beban staff' : 'beban toko').includes(query) || String(e.amount).includes(query)).slice().sort((a,b) => String(b.date).localeCompare(String(a.date))).map(e => `
+                  <div class="flex items-center justify-between gap-2 rounded-xl bg-rose-50/60 p-3">
+                    <div class="min-w-0"><p class="truncate text-[11px] font-extrabold text-slate-800">${escapeHtml(e.description)}</p><p class="text-[9px] text-slate-500">${e.type === 'staff' ? 'Beban Staff' : 'Beban Toko'} • ${escapeHtml(formatDateIndo(e.date))}</p></div>
+                    <span class="shrink-0 text-[11px] font-extrabold text-rose-600">−${formatRupiah(e.amount)}</span>
+                  </div>`).join('') || '<p class="py-3 text-center text-xs text-slate-400">Belum ada beban pada filter ini.</p>'}
+              </section>
           </div>
         `;
       }
@@ -2097,6 +2107,41 @@
         `;
       }
 
+      function renderExpenseManagementView(type) {
+        const isStaff = type === 'staff';
+        const title = isStaff ? 'Beban Staff' : 'Beban Toko';
+        const color = isStaff ? 'rose' : 'amber';
+        const records = (appState.expenses || []).filter(e => e.type === type).slice().sort((a,b) => String(b.date).localeCompare(String(a.date)));
+        const currentMonth = getTodayIso().slice(0,7);
+        const monthTotal = records.filter(e => String(e.date || '').slice(0,7) === currentMonth).reduce((n,e) => n + parseDigits(e.amount),0);
+        const allTotal = records.reduce((n,e) => n + parseDigits(e.amount),0);
+        return `
+          <div class="fade-view">
+            ${renderBanner(title)}
+            <div class="px-4 -mt-6 relative z-20 space-y-3.5">
+              <button type="button" id="btn-expense-back" class="w-full rounded-2xl border border-sky-100 bg-white p-3 text-left text-xs font-extrabold text-[#0284c7] shadow-sm">← Kembali ke Laporan Keuangan</button>
+              <section class="rounded-3xl border border-${color}-100 bg-white p-4 shadow-sm space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="rounded-2xl bg-${color}-50 p-3"><p class="text-[10px] font-bold text-${color}-700">Total Bulan Ini</p><p class="mt-1 text-sm font-extrabold text-${color}-700">${formatRupiah(monthTotal)}</p></div>
+                  <div class="rounded-2xl bg-slate-50 p-3"><p class="text-[10px] font-bold text-slate-500">Total Keseluruhan</p><p class="mt-1 text-sm font-extrabold text-slate-800">${formatRupiah(allTotal)}</p></div>
+                </div>
+                <div><h2 class="text-xs font-extrabold text-slate-900">Tambah ${title}</h2><p class="mt-0.5 text-[10px] text-slate-500">Catatan otomatis masuk ke Riwayat Transaksi dan mengurangi profit sesuai bulan.</p></div>
+                <input id="expense-date" type="date" value="${getTodayIso()}" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-semibold" />
+                <input id="expense-description" type="text" maxlength="70" placeholder="${isStaff ? 'Contoh: gaji staff / uang makan' : 'Contoh: listrik / sewa toko'}" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs" />
+                <div class="flex gap-2"><input id="expense-amount" type="text" inputmode="numeric" placeholder="Nominal pengeluaran (Rp)" class="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs" /><button type="button" id="btn-add-expense" data-expense-type="${type}" class="shrink-0 rounded-xl bg-[#0284c7] px-4 text-xs font-extrabold text-white">Tambah</button></div>
+              </section>
+              <section class="rounded-3xl border border-sky-100 bg-white p-4 shadow-sm space-y-2">
+                <div class="flex items-center justify-between"><h2 class="text-xs font-extrabold text-slate-900">Riwayat ${title}</h2><span class="text-[10px] font-bold text-slate-500">${records.length} catatan</span></div>
+                ${records.map(e => `
+                  <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-3">
+                    <div class="min-w-0"><p class="truncate text-[11px] font-extrabold text-slate-800">${escapeHtml(e.description)}</p><p class="text-[9px] text-slate-500">${escapeHtml(formatDateIndo(e.date))}</p></div>
+                    <div class="flex shrink-0 items-center gap-2"><span class="text-[11px] font-extrabold text-rose-600">${formatRupiah(e.amount)}</span><button type="button" data-delete-expense="${escapeHtml(e.id)}" class="delete-expense-btn rounded-lg bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-600">Hapus</button></div>
+                  </div>`).join('') || '<p class="py-4 text-center text-xs text-slate-400">Belum ada catatan beban.</p>'}
+              </section>
+            </div>
+          </div>`;
+      }
+
       function renderLaporanView() {
         const rows = getRowsForPeriod(appState.reportPeriod);
         const totals = calcTotals(rows);
@@ -2184,24 +2229,20 @@
                 </div>
               </section>
 
-              ${appState.reportPeriod === 'month' || appState.reportPeriod === 'all' ? `
-                <section class="bg-white rounded-3xl p-4 shadow-sm border border-sky-100 space-y-3">
-                  <div><h2 class="text-xs font-extrabold text-slate-900">Beban Staff &amp; Beban Toko</h2><p class="text-[10px] text-slate-500 mt-0.5">Catat pengeluaran sesuai tanggal. Beban otomatis mengurangi profit bulan terkait.</p></div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <div class="rounded-2xl bg-rose-50 border border-rose-100 p-3"><p class="text-[10px] font-bold text-rose-700">Beban Staff</p><p class="text-sm font-extrabold text-rose-700 mt-1">${formatRupiah(appState.reportPeriod === 'month' ? monthStaffExpense : (appState.expenses || []).filter(e => e.type === 'staff').reduce((n,e) => n + parseDigits(e.amount),0))}</p></div>
-                    <div class="rounded-2xl bg-amber-50 border border-amber-100 p-3"><p class="text-[10px] font-bold text-amber-800">Beban Toko</p><p class="text-sm font-extrabold text-amber-800 mt-1">${formatRupiah(appState.reportPeriod === 'month' ? monthShopExpense : (appState.expenses || []).filter(e => e.type === 'toko').reduce((n,e) => n + parseDigits(e.amount),0))}</p></div>
-                  </div>
-                  <div class="grid grid-cols-2 gap-2"><select id="expense-type" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-bold"><option value="staff">Beban Staff</option><option value="toko">Beban Toko</option></select><input id="expense-date" type="date" value="${getTodayIso()}" class="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-semibold" /></div>
-                  <input id="expense-description" type="text" maxlength="70" placeholder="Keterangan (contoh: gaji staff / listrik)" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs" />
-                  <div class="flex gap-2"><input id="expense-amount" type="text" inputmode="numeric" placeholder="Nominal pengeluaran (Rp)" class="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs" /><button type="button" id="btn-add-expense" class="shrink-0 rounded-xl bg-[#0284c7] px-4 text-xs font-extrabold text-white">Tambah</button></div>
-                  <div class="border-t border-slate-100 pt-2 space-y-2"><p class="text-[10px] font-extrabold text-slate-700">${appState.reportPeriod === 'month' ? 'Daftar beban bulan ini' : 'Daftar seluruh beban'}</p>
-                    ${(appState.reportPeriod === 'month' ? monthExpenses : (appState.expenses || [])).slice().sort((a,b) => String(b.date).localeCompare(String(a.date))).map(e => `
-                      <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-2.5"><div class="min-w-0"><p class="text-[11px] font-extrabold text-slate-800 truncate">${escapeHtml(e.description)}</p><p class="text-[9px] text-slate-500">${e.type === 'staff' ? 'Beban Staff' : 'Beban Toko'} • ${escapeHtml(formatDateIndo(e.date))}</p></div><div class="flex items-center gap-2 shrink-0"><span class="text-[11px] font-extrabold text-rose-600">${formatRupiah(e.amount)}</span><button type="button" data-delete-expense="${escapeHtml(e.id)}" class="delete-expense-btn rounded-lg bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-600">Hapus</button></div></div>
-                    `).join('') || '<p class="text-[10px] text-slate-400 text-center py-2">Belum ada beban tercatat.</p>'}
-                  </div>
-                  <div class="rounded-xl bg-slate-900 p-3 text-white flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-slate-300">${appState.reportPeriod === 'month' ? 'Profit bersih bulan ini' : 'Profit bersih keseluruhan'}</span><span class="text-sm font-extrabold">${formatRupiah(displayedProfit)}</span></div>
-                </section>
-              ` : ''}
+              <section class="grid grid-cols-2 gap-2">
+                <button type="button" data-open-expense="staff" class="rounded-2xl border border-rose-100 bg-white p-3 text-left shadow-sm active:scale-[.98]">
+                  <span class="mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-lg">👥</span>
+                  <span class="block text-xs font-extrabold text-slate-900">Beban Staff</span>
+                  <span class="mt-1 block text-[10px] text-slate-500">Gaji, uang makan, dan lainnya</span>
+                  <span class="mt-2 block text-xs font-extrabold text-rose-600">${formatRupiah(monthStaffExpense)}</span>
+                </button>
+                <button type="button" data-open-expense="toko" class="rounded-2xl border border-amber-100 bg-white p-3 text-left shadow-sm active:scale-[.98]">
+                  <span class="mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-lg">🏪</span>
+                  <span class="block text-xs font-extrabold text-slate-900">Beban Toko</span>
+                  <span class="mt-1 block text-[10px] text-slate-500">Listrik, sewa, perlengkapan</span>
+                  <span class="mt-2 block text-xs font-extrabold text-amber-700">${formatRupiah(monthShopExpense)}</span>
+                </button>
+              </section>
               ${renderTotalSaldoCard()}
 
               <!-- Rekonsiliasi Cash & Kanal Asli + Selisih -->
@@ -3518,17 +3559,24 @@
           });
         });
 
-        // Event Beban Staff & Beban Toko
+        // Event menu dan pencatatan beban terpisah.
+        document.querySelectorAll('[data-open-expense]').forEach(btn => {
+          onEvent(btn, 'click', () => {
+            appState.reportExpenseView = btn.getAttribute('data-open-expense') === 'staff' ? 'staff' : 'toko';
+            renderApp();
+          });
+        });
+        onEvent('#btn-expense-back', 'click', () => { appState.reportExpenseView = ''; renderApp(); });
         onEvent('#expense-amount', 'input', e => { e.target.value = formatDigitsInput(parseDigits(e.target.value)); });
         onEvent('#btn-add-expense', 'click', () => {
-          const type = $('#expense-type')?.value === 'staff' ? 'staff' : 'toko';
+          const type = $('#btn-add-expense')?.getAttribute('data-expense-type') === 'staff' ? 'staff' : 'toko';
           const date = $('#expense-date')?.value || getTodayIso();
           const description = ($('#expense-description')?.value || '').trim() || (type === 'staff' ? 'Beban Staff' : 'Beban Toko');
           const amount = parseDigits($('#expense-amount')?.value);
           if (!date || amount <= 0) { notify('Isi tanggal dan nominal beban dengan benar.', 'warn'); return; }
           appState.expenses = appState.expenses || [];
-          appState.expenses.unshift({ id: 'EXP-' + Date.now(), date, type, description, amount });
-          persistState(); notify('Beban berhasil dicatat dan mengurangi profit bulanan.'); renderApp();
+          appState.expenses.unshift({ id: 'EXP-' + Date.now(), date, type, description, amount, time: getNowTime() });
+          persistState(); notify('Beban berhasil dicatat dan masuk ke Riwayat Transaksi.'); renderApp();
         });
         document.querySelectorAll('.delete-expense-btn').forEach(btn => {
           onEvent(btn, 'click', () => {
@@ -3930,7 +3978,7 @@
           if (appState.tab === 'riwayat') {
             container.innerHTML = renderRiwayatView();
           } else if (appState.tab === 'laporan') {
-            container.innerHTML = renderLaporanView();
+            container.innerHTML = appState.reportExpenseView ? renderExpenseManagementView(appState.reportExpenseView) : renderLaporanView();
           } else if (appState.tab === 'atur') {
             container.innerHTML = renderAturView();
           } else {
