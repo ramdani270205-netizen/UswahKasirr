@@ -1203,6 +1203,12 @@
        * - Token / Kuota / Pulsa: cash bertambah +nominal, saldo server berkurang -hargaModal
        * - Aksesoris / Voucher / Perdana: cash bertambah +nominal
        */
+      function mutateCatalogStock(tx, restore = false) {
+        if (!tx || !tx.inventoryApplied || !isPhysicalService(tx.type) || !tx.itemId) return;
+        const qty = Math.max(1, parseDigits(tx.qty) || 1);
+        appState.catalog[tx.type] = getCatalogList(tx.type).map(it => it.id === tx.itemId ? { ...it, stock: Math.max(0, it.stock + (restore ? qty : -qty)) } : it);
+      }
+
       function mutateBalances(tx, revert = false) {
         const sign = revert ? -1 : 1;
         const nom = parseDigits(tx.nominal);
@@ -2282,7 +2288,7 @@
                     <div class="flex items-center gap-1.5 shrink-0">
                       <button type="button" data-edit-cat="${escapeHtml(cat)}" data-edit-id="${escapeHtml(item.id)}"
                         class="edit-cat-item-btn px-2.5 py-1.5 rounded-xl bg-sky-50 text-[#0284c7] text-[10.5px] font-bold">
-                        Edit
+                        Edit Stok
                       </button>
                       <button type="button" data-del-cat="${escapeHtml(cat)}" data-del-id="${escapeHtml(item.id)}"
                         class="del-cat-item-btn px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 text-[10.5px] font-bold">
@@ -3369,7 +3375,8 @@
               hargaJual,
               qty,
               adminFee,
-              omsetBucket: isPhysicalService(type) ? 'fisik' : 'transaksi'
+              omsetBucket: isPhysicalService(type) ? 'fisik' : 'transaksi',
+              inventoryApplied: isPhysicalService(type) && !!itemId
             };
 
             mutateBalances(newTx, false);
@@ -3425,6 +3432,7 @@
             const target = appState.transactions.find(item => item.id === txId);
             if (!target) return;
             mutateBalances(target, true);
+            mutateCatalogStock(target, true);
             appState.transactions = appState.transactions.filter(item => item.id !== txId);
             persistState();
             notify('Transaksi dihapus & saldo dikembalikan.', 'warn');
@@ -3755,7 +3763,7 @@
         onEvent('#btn-reset-today', 'click', () => {
           const today = getTodayIso();
           const todayTxs = appState.transactions.filter(t => t.date === today);
-          todayTxs.forEach(t => mutateBalances(t, true));
+          todayTxs.forEach(t => { mutateBalances(t, true); mutateCatalogStock(t, true); });
           appState.transactions = appState.transactions.filter(t => t.date !== today);
           persistState();
           notify('Transaksi hari ini dihapus & saldo disesuaikan.', 'warn');
