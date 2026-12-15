@@ -7,7 +7,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "id.co.uswahkasir"
+        applicationId = "id.co.yadicell"
         minSdk = 23
         targetSdk = 35
         versionCode = 1
